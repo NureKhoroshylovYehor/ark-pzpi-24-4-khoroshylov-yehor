@@ -1,0 +1,93 @@
+@base = http://127.0.0.1:5160/api
+@token = {{login.response.body.$.accessToken}}
+@material = {{materialCreated.response.body.$.id}}
+@sample = {{sampleCreated.response.body.$.id}}
+@run = {{seriesCreated.response.body.$.id}}
+
+### Вхід
+# @name login
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{"login":"operator","password":"{{$processEnv LAB_OPERATOR}}"}
+
+### Матеріал
+# @name materialCreated
+POST {{base}}/materials
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"name":"Кераміка К"}
+
+### Зразок
+# @name sampleCreated
+POST {{base}}/samples
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"code":"P-84","geometry":{"materialId":{{material}},"lengthMm":40,"widthMm":20,"thicknessMm":2.5}}
+
+### Пошук
+GET {{base}}/samples?code=P-84
+Authorization: Bearer {{token}}
+
+### Підготовка
+# @name seriesCreated
+POST {{base}}/series
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "sampleId":{{sample}}, "deviceId":1, "source":"simulated",
+  "intervalMs":2000, "expectedCount":3, "impactMs":0,
+  "method":"Модельний вплив", "pointA":"Ліворуч", "pointB":"Праворуч", "contactOk":true
+}
+
+### Початок
+POST {{base}}/series/{{run}}/start
+Authorization: Bearer {{token}}
+
+### Пристрій
+GET {{base}}/device/active
+X-Device-Key: {{$processEnv LAB_KEY}}
+
+### Повтор цього пакета не змінює кількості записів
+POST {{base}}/series/{{run}}/measurements
+X-Device-Key: {{$processEnv LAB_KEY}}
+Content-Type: application/json
+
+[
+  {"seq":1,"elapsedMs":0,"aC":22,"bC":22,"cC":21,"qualityFlags":0},
+  {"seq":2,"elapsedMs":2000,"aC":23,"bC":22.5,"cC":21,"qualityFlags":0},
+  {"seq":3,"elapsedMs":4000,"aC":25,"bC":24,"cC":21,"qualityFlags":0}
+]
+
+### Конфлікт 409
+POST {{base}}/series/{{run}}/measurements
+X-Device-Key: {{$processEnv LAB_KEY}}
+Content-Type: application/json
+
+[{"seq":1,"elapsedMs":0,"aC":30,"bC":22,"cC":21,"qualityFlags":0}]
+
+### Завершення
+POST {{base}}/series/{{run}}/finish
+Authorization: Bearer {{token}}
+
+### Крива
+GET {{base}}/series/{{run}}/curve
+Authorization: Bearer {{token}}
+
+### Протокол
+GET {{base}}/series/{{run}}/protocol
+Authorization: Bearer {{token}}
+
+### Чернетка
+POST {{base}}/passports
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"sampleId":{{sample}},"seriesIds":[{{run}}],"summary":"Контроль","conditions":"2 с","limitations":"Модель"}
+
+### Перелік версій
+GET {{base}}/samples/{{sample}}/passports
+Authorization: Bearer {{token}}
